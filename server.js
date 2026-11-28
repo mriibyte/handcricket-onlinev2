@@ -137,7 +137,8 @@ app.get("/api/friends", async (req, res) => {
 app.post("/api/friends/requests", async (req, res) => {
   const user = authUser(req, res);
   if (!user) return;
-  const found = req.body?.username ? await db.searchUsers(user.id, req.body.username) : [];\n  const targetId = req.body?.userId || found.find((x) => x.username === String(req.body.username).toLowerCase())?.id;
+  const found = req.body?.username ? await db.searchUsers(user.id, req.body.username) : [];
+  const targetId = req.body?.userId || found.find((x) => x.username === String(req.body.username).toLowerCase())?.id;
   const result = await db.sendFriendRequest(user.id, targetId);
   if (!result.ok) return res.status(400).json(result);
   io.to(`user:${targetId}`).emit("friend_request_received", { from: user });
