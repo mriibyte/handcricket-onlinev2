@@ -78,6 +78,7 @@ app.post("/api/auth/google", async (req, res) => {
 
 app.post("/api/auth/google/link", async (req,res) => {
   try {
+    if (!process.env.GOOGLE_CLIENT_ID) return res.status(503).json({ok:false,error:"Google sign-in is not configured yet."});
     const user = await authUser(req,res); if (!user) return;
     const ticket = await googleClient.verifyIdToken({idToken:req.body?.credential,audience:process.env.GOOGLE_CLIENT_ID});
     const p=ticket.getPayload();
