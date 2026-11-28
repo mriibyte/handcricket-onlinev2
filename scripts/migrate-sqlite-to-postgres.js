@@ -1,13 +1,18 @@
 // One-time import of a local legacy data/arena.db into DATABASE_URL.
 const Database = require("better-sqlite3");
 const { Pool } = require("pg");
+const db = require("../db");
 const path = require("path");
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL first.");
   const sqlitePath = process.env.SQLITE_PATH || path.join(__dirname, "..", "data", "arena.db");
   const source = new Database(sqlitePath, { readonly: true });
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: /localhost|127\\.0\\.0\\.1/.test(process.env.DATABASE_URL) ? false : { rejectUnauthorized:false } });
+  await db.init();
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL) ? false : { rejectUnauthorized: false },
+  });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -49,6 +54,7 @@ async function main() {
     client.release();
     await pool.end();
     source.close();
+    await db.close();
   }
 }
 main().catch((error) => { console.error(error); process.exit(1); });
