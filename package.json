@@ -12,21 +12,24 @@
     "dev:server": "node server.js",
     "cap:sync": "npx cap sync android",
     "android": "npx cap open android",
-    "build:android": "VITE_SERVER_URL=https://hand-cricket-arena-gr3r.onrender.com npm run build && npx cap sync android"
+    "build:android": "VITE_SERVER_URL=https://hand-cricket-arena-gr3r.onrender.com npm run build && npx cap sync android",
+    "migrate:sqlite": "node scripts/migrate-sqlite-to-postgres.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/core": "^6.1.2",
     "@vitejs/plugin-react": "^4.3.4",
-    "better-sqlite3": "^11.10.0",
     "express": "^4.19.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "socket.io": "^4.7.5",
     "socket.io-client": "^4.7.5",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "pg": "^8.16.3",
+    "google-auth-library": "^10.3.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.1.2"
+    "@capacitor/cli": "^6.1.2",
+    "better-sqlite3": "^11.10.0"
   }
 }

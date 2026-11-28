@@ -7,6 +7,8 @@ const http = require("http");
 const { Server } = require("socket.io");
 const path = require("path");
 const db = require("./db");
+const { OAuth2Client } = require("google-auth-library");
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const bot = require("./bot");
 const teamGame = require("./teamGame");
 
@@ -34,30 +36,60 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "dist")));
 
 // ------------------------------------------------------------------ auth API
-app.post("/api/signup", (req, res) => {
-  const r = db.signup(req.body || {});
+app.post("/api/signup", async (req, res) => {
+  const r = await db.signup(req.body || {});
   if (r.ok) res.json(r);
   else res.status(400).json(r);
 });
 
-app.post("/api/login", (req, res) => {
-  const r = db.login(req.body || {});
+app.post("/api/login", async (req, res) => {
+  const r = await db.login(req.body || {});
   if (r.ok) res.json(r);
   else res.status(400).json(r);
 });
 
-app.post("/api/logout", (req, res) => {
-  db.logout((req.body || {}).token);
+app.post("/api/logout", async (req, res) => {
+  await db.logout((req.body || {}).token);
   res.json({ ok: true });
 });
 
-app.get("/api/me", (req, res) => {
-  const user = db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
+app.get("/api/me", async (req, res) => {
+  const user = await db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
   if (!user) return res.status(401).json({ ok: false, error: "Not signed in." });
-  res.json({ ok: true, user, stats: db.getStats(user.id) });
+  res.json({ ok: true, user, stats: await db.getStats(user.id) });
 });
 
-// tiny health endpoint for keep-alive pings and uptime monitors
+
+app.post("/api/auth/google", async (req, res) => {
+  try {
+    if (!process.env.GOOGLE_CLIENT_ID) return res.status(503).json({ ok:false, error:"Google sign-in is not configured yet." });
+    const ticket = await googleClient.verifyIdToken({ idToken:req.body?.credential, audience:process.env.GOOGLE_CLIENT_ID });
+    const p = ticket.getPayload();
+    if (!p?.sub || !p.email_verified) return res.status(401).json({ ok:false,error:"Google account could not be verified." });
+    const result = await db.googleLogin({ sub:p.sub,email:p.email,name:p.name,picture:p.picture,username:req.body?.username });
+    if (!result.ok && result.needsUsername) return res.status(200).json(result);
+    if (!result.ok) return res.status(400).json(result);
+    res.json(result);
+  } catch (err) {
+    console.error("[google-auth]",err.message);
+    res.status(401).json({ok:false,error:"Google sign-in failed. Please try again."});
+  }
+});
+
+app.post("/api/auth/google/link", async (req,res) => {
+  try {
+    if (!process.env.GOOGLE_CLIENT_ID) return res.status(503).json({ok:false,error:"Google sign-in is not configured yet."});
+    const user = await authUser(req,res); if (!user) return;
+    const ticket = await googleClient.verifyIdToken({idToken:req.body?.credential,audience:process.env.GOOGLE_CLIENT_ID});
+    const p=ticket.getPayload();
+    if (!p?.sub || !p.email_verified) return res.status(401).json({ok:false,error:"Google account could not be verified."});
+    const result=await db.linkGoogle(user.id,{sub:p.sub,email:p.email,picture:p.picture});
+    if (!result.ok) return res.status(409).json(result);
+    res.json(result);
+  } catch { res.status(401).json({ok:false,error:"Could not link this Google account."}); }
+});
+
+// Tiny health endpoint for keep-alive pings and uptime monitors
 app.get("/api/health", (req, res) => res.json({ ok: true, uptime: process.uptime() }));
 
 // Voice config is intentionally public and contains no secrets by default.
@@ -77,14 +109,14 @@ app.get("/api/voice-config", (req, res) => {
   res.json({ iceServers });
 });
 
-app.get("/api/matches", (req, res) => {
-  const user = db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
+app.get("/api/matches", async (req, res) => {
+  const user = await db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
   if (!user) return res.status(401).json({ ok: false, error: "Not signed in." });
-  res.json({ ok: true, matches: db.getMatches(user.id, parseInt(req.query.limit) || 25) });
+  res.json({ ok: true, matches: await db.getMatches(user.id, parseInt(req.query.limit) || 25) });
 });
 
-function authUser(req, res) {
-  const user = db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
+async function authUser(req, res) {
+  const user = await db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
   if (!user) {
     res.status(401).json({ ok: false, error: "Not signed in." });
     return null;
@@ -92,60 +124,61 @@ function authUser(req, res) {
   return user;
 }
 
-app.get("/api/users/search", (req, res) => {
-  const user = authUser(req, res);
+app.get("/api/users/search", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  res.json({ ok: true, users: db.searchUsers(user.id, req.query.q) });
+  res.json({ ok: true, users: await db.searchUsers(user.id, req.query.q) });
 });
 
-app.get("/api/friends", (req, res) => {
-  const user = authUser(req, res);
+app.get("/api/friends", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  res.json({ ok: true, friends: db.getFriends(user.id) });
+  res.json({ ok: true, friends: await db.getFriends(user.id) });
 });
 
-app.post("/api/friends/requests", (req, res) => {
-  const user = authUser(req, res);
+app.post("/api/friends/requests", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  const targetId = req.body?.userId || (req.body?.username ? db.searchUsers(user.id, req.body.username).find((x) => x.username === String(req.body.username).toLowerCase())?.id : null);
-  const result = db.sendFriendRequest(user.id, targetId);
+  const found = req.body?.username ? await db.searchUsers(user.id, req.body.username) : [];
+  const targetId = req.body?.userId || found.find((x) => x.username === String(req.body.username).toLowerCase())?.id;
+  const result = await db.sendFriendRequest(user.id, targetId);
   if (!result.ok) return res.status(400).json(result);
   io.to(`user:${targetId}`).emit("friend_request_received", { from: user });
   res.json(result);
 });
 
-app.post("/api/friends/requests/:id/accept", (req, res) => {
-  const user = authUser(req, res);
+app.post("/api/friends/requests/:id/accept", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  const result = db.respondFriendRequest(user.id, req.params.id, true);
+  const result = await db.respondFriendRequest(user.id, req.params.id, true);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });
 
-app.post("/api/friends/requests/:id/decline", (req, res) => {
-  const user = authUser(req, res);
+app.post("/api/friends/requests/:id/decline", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  const result = db.respondFriendRequest(user.id, req.params.id, false);
+  const result = await db.respondFriendRequest(user.id, req.params.id, false);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });
 
-app.delete("/api/friends/:userId", (req, res) => {
-  const user = authUser(req, res);
+app.delete("/api/friends/:userId", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  res.json(db.removeFriend(user.id, req.params.userId));
+  res.json(await db.removeFriend(user.id, req.params.userId));
 });
 
-app.get("/api/challenges", (req, res) => {
-  const user = authUser(req, res);
+app.get("/api/challenges", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  res.json({ ok: true, challenges: db.getChallenges(user.id) });
+  res.json({ ok: true, challenges: await db.getChallenges(user.id) });
 });
 
-app.post("/api/challenges", (req, res) => {
-  const user = authUser(req, res);
+app.post("/api/challenges", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  const result = db.createChallenge({
+  const result = await db.createChallenge({
     challengerId: user.id,
     challengedId: req.body?.friendId,
     roomCode: req.body?.roomCode,
@@ -157,26 +190,26 @@ app.post("/api/challenges", (req, res) => {
   res.json(result);
 });
 
-app.post("/api/challenges/:id/accept", (req, res) => {
-  const user = authUser(req, res);
+app.post("/api/challenges/:id/accept", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  const result = db.respondChallenge(user.id, req.params.id, true);
+  const result = await db.respondChallenge(user.id, req.params.id, true);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });
 
-app.post("/api/challenges/:id/decline", (req, res) => {
-  const user = authUser(req, res);
+app.post("/api/challenges/:id/decline", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  const result = db.respondChallenge(user.id, req.params.id, false);
+  const result = await db.respondChallenge(user.id, req.params.id, false);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });
 
-app.delete("/api/challenges/:id", (req, res) => {
-  const user = authUser(req, res);
+app.delete("/api/challenges/:id", async (req, res) => {
+  const user = await authUser(req, res);
   if (!user) return;
-  res.json(db.cancelChallenge(user.id, req.params.id));
+  res.json(await db.cancelChallenge(user.id, req.params.id));
 });
 
 // ---------------------------------------------------------------- game rooms
@@ -302,7 +335,7 @@ function resolveBall(room) {
     } else {
       room.phase = "result";
       room.resultWinner = computeResult(room).winner;
-      recordStatsIfTracked(room);
+      recordStatsIfTracked(room).catch((err) => console.error("[stats] save failed", err));
     }
   } else if (!room.vsBot) {
     scheduleAfk(room, "ball"); // new ball, both human: arm the idle timer again
@@ -425,14 +458,14 @@ function scheduleAfk(room, kind) {
   }, AFK_MS);
 }
 
-function recordStatsIfTracked(room) {
+async function recordStatsIfTracked(room) {
   const result = computeResult(room);
-  ["p1", "p2"].forEach((role) => {
+  for (const role of ["p1", "p2"]) {
     const p = room.players[role];
-    if (!p || !p.userId || p.id === "BOT") return;
+    if (!p || !p.userId || p.id === "BOT") continue;
     const opp = room.players[otherRole(role)];
     const battedFirst = room.firstInningsSummary.side === role;
-    const r = db.recordResult(p.userId, {
+    const r = await db.recordResult(p.userId, {
       winner: result.winner,
       youAreP1: role === "p1",
       youRuns: battedFirst ? room.firstInningsSummary.runs : room.current.runs,
@@ -444,7 +477,7 @@ function recordStatsIfTracked(room) {
       marginType: result.marginType,
     });
     console.log(`[stats] ${p.name}: ${r.outcome} (${room.vsBot ? "vs bot" : "multiplayer"})`);
-  });
+  }
 }
 
 // ---------------------------------------------------------------- broadcasting
@@ -557,20 +590,20 @@ function broadcast(room) {
 io.on("connection", (socket) => {
   socket.data.user = null; // { id, name } when logged in
 
-  socket.on("hello", ({ token } = {}) => {
-    const user = db.userForToken(token);
+  socket.on("hello", async ({ token } = {}) => {
+    const user = await db.userForToken(token);
     if (socket.data.user?.id) socket.leave(`user:${socket.data.user.id}`);
     if (user) {
       socket.data.user = user;
       socket.join(`user:${user.id}`);
-      socket.emit("session", { ok: true, user, stats: db.getStats(user.id) });
+      socket.emit("session", { ok: true, user, stats: await db.getStats(user.id) });
     } else {
       socket.emit("session", { ok: false });
     }
   });
 
-  socket.on("create_room", ({ name, overs, wickets, token, difficulty, mode, maxTeamSize, invitedUserIds } = {}, cb) => {
-    const user = token ? db.userForToken(token) : null;
+  socket.on("create_room", async ({ name, overs, wickets, token, difficulty, mode, maxTeamSize, invitedUserIds } = {}, cb) => {
+    const user = token ? await db.userForToken(token) : null;
     overs = Math.max(1, Math.min(20, parseInt(overs) || 2));
     wickets = Math.max(1, Math.min(10, parseInt(wickets) || 2));
     const botDiff = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : null;
@@ -587,7 +620,7 @@ io.on("connection", (socket) => {
       cb && cb({ ok: true, code, mode: "team" });
       teamGame.sendState(room, io);
       for (const invitedUserId of Array.isArray(invitedUserIds) ? invitedUserIds : []) {
-        const challenge = db.createChallenge({ challengerId: user.id, challengedId: invitedUserId, roomCode: code, teamId: "B", settings: { overs, wickets, maxTeamSize } });
+        const challenge = await db.createChallenge({ challengerId: user.id, challengedId: invitedUserId, roomCode: code, teamId: "B", settings: { overs, wickets, maxTeamSize } });
         if (challenge.ok) io.to(`user:${invitedUserId}`).emit("challenge_received", { id: challenge.id, roomCode: code, teamId: "B", from: user });
       }
       return;
@@ -602,7 +635,7 @@ io.on("connection", (socket) => {
     broadcast(room);
   });
 
-  socket.on("join_room", ({ name, code, teamId } = {}, cb) => {
+  socket.on("join_room", async ({ name, code, teamId } = {}, cb) => {
     code = String(code || "").toUpperCase().trim();
     const room = rooms.get(code);
     if (!room) return cb && cb({ ok: false, error: "Room not found." });
@@ -778,7 +811,7 @@ io.on("connection", (socket) => {
   });
 
   // ------------------------------------------------------- team rooms
-  socket.on("team_action", ({ event, data } = {}, cb) => {
+  socket.on("team_action", async ({ event, data } = {}, cb) => {
     const room = rooms.get(socket.data.room);
     if (!teamGame.isTeamRoom(room)) return cb && cb({ ok: false, error: "Not a team room." });
     const playerId = socket.data.teamPlayerId || teamGame.roleOfSocket(room, socket.id);
@@ -790,7 +823,7 @@ io.on("connection", (socket) => {
         if (!player.userId) continue;
         const youRuns = room.result.scores[player.teamId];
         const opponentTeamId = player.teamId === "A" ? "B" : "A";
-        db.recordResult(player.userId, {
+        await db.recordResult(player.userId, {
           winner: room.result.winnerTeamId ? (room.result.winnerTeamId === "A" ? "p1" : "p2") : null,
           youAreP1: player.teamId === "A",
           youRuns,
@@ -806,13 +839,13 @@ io.on("connection", (socket) => {
     if (result.ok) teamGame.sendState(room, io);
   });
 
-  socket.on("team_invite", ({ userId, teamId = "B" } = {}, cb) => {
+  socket.on("team_invite", async ({ userId, teamId = "B" } = {}, cb) => {
     const room = rooms.get(socket.data.room);
     const player = room && teamGame.playerForSocket(room, socket.id);
     if (!teamGame.isTeamRoom(room) || !player || player.playerId !== room.hostPlayerId && player.playerId !== room.teams[player.teamId].captainPlayerId) {
       return cb && cb({ ok: false, error: "Only a team captain can invite players." });
     }
-    const result = db.createChallenge({ challengerId: player.userId, challengedId: userId, roomCode: room.code, teamId, settings: { overs: room.overs, wickets: room.wickets, maxTeamSize: room.maxTeamSize } });
+    const result = await db.createChallenge({ challengerId: player.userId, challengedId: userId, roomCode: room.code, teamId, settings: { overs: room.overs, wickets: room.wickets, maxTeamSize: room.maxTeamSize } });
     if (result.ok) io.to(`user:${userId}`).emit("challenge_received", { id: result.id, roomCode: room.code, teamId, from: { id: player.userId, username: player.username, name: player.name } });
     cb && cb(result);
   });
@@ -895,7 +928,7 @@ app.get("*", (req, res, next) => {
 });
 
 const PORT = parseInt(process.env.PORT, 10) || 3000; // PORT="0" or empty must fall back to 3000
-server.listen(PORT, () => console.log(`Hand Cricket Arena listening on port ${PORT}`));
+db.init().then(() => server.listen(PORT, () => console.log(`Hand Cricket Arena listening on port ${PORT}`))).catch((err) => { console.error("[database] startup failed", err); process.exit(1); });
 
 // ------------------------------------------------------------ keep-alive
 // Render's free tier sleeps after ~15 min without traffic, which makes the
