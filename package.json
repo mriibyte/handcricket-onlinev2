@@ -12,7 +12,8 @@
     "dev:server": "node server.js",
     "cap:sync": "npx cap sync android",
     "android": "npx cap open android",
-    "build:android": "VITE_SERVER_URL=https://hand-cricket-arena-gr3r.onrender.com npm run build && npx cap sync android"
+    "build:android": "VITE_SERVER_URL=https://hand-cricket-arena-gr3r.onrender.com npm run build && npx cap sync android",
+    "migrate:sqlite": "node scripts/migrate-sqlite-to-postgres.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
@@ -28,6 +29,7 @@
     "google-auth-library": "^10.3.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.1.2"
+    "@capacitor/cli": "^6.1.2",
+    "better-sqlite3": "^11.10.0"
   }
 }
