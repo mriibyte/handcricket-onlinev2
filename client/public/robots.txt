@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hand-cricket-arena-gr3r.onrender.com/sitemap.xml
