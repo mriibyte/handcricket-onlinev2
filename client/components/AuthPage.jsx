@@ -3,13 +3,15 @@ import { api } from "../api.js";
 import { Logo } from "./Logo.jsx";
 import { IconLogin, IconShield } from "./icons.jsx";
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
 export default function AuthPage({ onAuthed, onGuest }) {
   const [tab, setTab] = useState("login"); // login | signup
   const [username, setUsername] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [googleCredential, setGoogleCredential] = useState("");\n  const [googleUsername, setGoogleUsername] = useState("");\n  const [needsUsername, setNeedsUsername] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -33,7 +35,7 @@ export default function AuthPage({ onAuthed, onGuest }) {
         <p className="auth-tag">One hand. Six numbers. Nerves of steel.</p>
       </div>
 
-      <form className="card auth-card" onSubmit={submit}>
+      <form className="card auth-card" onSubmit={submit}>\n        {needsUsername && <div className="field"><div className="field-label">Choose your Arena username</div><input className="input mono" value={googleUsername} onChange={e=>setGoogleUsername(e.target.value)} placeholder="e.g. six_machine" maxLength={16} autoCapitalize="none" required /><button type="button" className="btn btn-primary btn-block" disabled={busy || !googleUsername.trim()} onClick={()=>googleSignIn(googleCredential,googleUsername)}>Continue with Google</button></div>}\n        <div id="google-signin-button" style={{display:needsUsername?"none":"flex",justifyContent:"center",marginBottom:18}} />\n        <div className="field-label" style={{textAlign:"center",marginBottom:14}}>OR USE YOUR ARENA ACCOUNT</div>
         <div className="auth-tabs">
           <button type="button" className={`tab ${tab === "login" ? "is-on" : ""}`} onClick={() => { setTab("login"); setError(""); }}>
             Sign in
@@ -94,7 +96,7 @@ export default function AuthPage({ onAuthed, onGuest }) {
         Skip — play as guest
       </button>
 
-      <p className="auth-foot">Accounts are stored in SQLite on the server. Wins, losses &amp; best score are tracked.</p>
+      <p className="auth-foot">Google sign-in or username and password. Your stats, friends and match history stay with your account.</p>
     </div>
   );
 }
