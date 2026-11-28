@@ -147,6 +147,16 @@ async function googleLogin({ sub, email, name, picture, username }) {
     const token = await createSession(existing.rows[0].id);
     return { ok:true, token, user:publicUser(existing.rows[0]), isNew:false };
   }
+
+  // Never silently create a second account when this verified email already
+  // belongs to a password account. Ask the user to authenticate and link it.
+  if (email) {
+    const byEmail = await pool.query("SELECT id FROM users WHERE lower(email)=lower($1)", [email]);
+    if (byEmail.rows[0]) {
+      return { ok:false, needsAccountLink:true, error:"An account with this email already exists. Sign in with its password to link Google." };
+    }
+  }
+
   const normalized = normalizeUsername(username);
   if (!/^[a-z0-9_]{3,16}$/.test(normalized)) {
     return { ok:false, needsUsername:true, suggestedUsername: normalizeUsername((email || "").split("@")[0]).replace(/[^a-z0-9_]/g,"").slice(0,16).slice(0,16) || "player", error:"Choose a username (3–16 letters, numbers or underscores)." };
@@ -177,12 +187,17 @@ async function googleLogin({ sub, email, name, picture, username }) {
 }
 
 async function linkGoogle(userId, profile) {
-  const r = await pool.query(
-    "UPDATE users SET google_sub=$1,email=$2,avatar_url=$3 WHERE id=$4 AND (google_sub IS NULL OR google_sub=$1) RETURNING id,username,name,email,avatar_url",
-    [profile.sub,profile.email,profile.picture || null,userId]
-  );
-  if (!r.rows[0]) return { ok:false,error:"This Google account is already linked to another player." };
-  return { ok:true,user:publicUser(r.rows[0]) };
+  try {
+    const r = await pool.query(
+      "UPDATE users SET google_sub=$1,email=$2,avatar_url=$3 WHERE id=$4 AND (google_sub IS NULL OR google_sub=$1) RETURNING id,username,name,email,avatar_url",
+      [profile.sub,profile.email,profile.picture || null,userId]
+    );
+    if (!r.rows[0]) return { ok:false,error:"This Google account is already linked to another player." };
+    return { ok:true,user:publicUser(r.rows[0]) };
+  } catch (error) {
+    if (error.code === "23505") return { ok:false,error:"This Google account is already linked to another player." };
+    throw error;
+  }
 }
 async function userForToken(token) {
   if (!token) return null;
