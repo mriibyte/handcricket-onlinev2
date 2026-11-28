@@ -135,7 +135,7 @@ app.get("/api/friends", async (req, res) => {
 });
 
 app.post("/api/friends/requests", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   const found = req.body?.username ? await db.searchUsers(user.id, req.body.username) : [];
   const targetId = req.body?.userId || found.find((x) => x.username === String(req.body.username).toLowerCase())?.id;
@@ -146,7 +146,7 @@ app.post("/api/friends/requests", async (req, res) => {
 });
 
 app.post("/api/friends/requests/:id/accept", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   const result = await db.respondFriendRequest(user.id, req.params.id, true);
   if (!result.ok) return res.status(400).json(result);
@@ -154,7 +154,7 @@ app.post("/api/friends/requests/:id/accept", async (req, res) => {
 });
 
 app.post("/api/friends/requests/:id/decline", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   const result = await db.respondFriendRequest(user.id, req.params.id, false);
   if (!result.ok) return res.status(400).json(result);
@@ -162,19 +162,19 @@ app.post("/api/friends/requests/:id/decline", async (req, res) => {
 });
 
 app.delete("/api/friends/:userId", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   res.json(await db.removeFriend(user.id, req.params.userId));
 });
 
 app.get("/api/challenges", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   res.json({ ok: true, challenges: await db.getChallenges(user.id) });
 });
 
 app.post("/api/challenges", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   const result = await db.createChallenge({
     challengerId: user.id,
@@ -189,7 +189,7 @@ app.post("/api/challenges", async (req, res) => {
 });
 
 app.post("/api/challenges/:id/accept", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   const result = await db.respondChallenge(user.id, req.params.id, true);
   if (!result.ok) return res.status(400).json(result);
@@ -197,7 +197,7 @@ app.post("/api/challenges/:id/accept", async (req, res) => {
 });
 
 app.post("/api/challenges/:id/decline", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   const result = await db.respondChallenge(user.id, req.params.id, false);
   if (!result.ok) return res.status(400).json(result);
@@ -205,7 +205,7 @@ app.post("/api/challenges/:id/decline", async (req, res) => {
 });
 
 app.delete("/api/challenges/:id", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   res.json(await db.cancelChallenge(user.id, req.params.id));
 });
