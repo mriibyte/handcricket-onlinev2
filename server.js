@@ -459,9 +459,9 @@ function scheduleAfk(room, kind) {
 
 async function recordStatsIfTracked(room) {
   const result = computeResult(room);
-  ["p1", "p2"].forEach((role) => {
+  for (const role of ["p1", "p2"]) {
     const p = room.players[role];
-    if (!p || !p.userId || p.id === "BOT") return;
+    if (!p || !p.userId || p.id === "BOT") continue;
     const opp = room.players[otherRole(role)];
     const battedFirst = room.firstInningsSummary.side === role;
     const r = await db.recordResult(p.userId, {
@@ -476,7 +476,7 @@ async function recordStatsIfTracked(room) {
       marginType: result.marginType,
     });
     console.log(`[stats] ${p.name}: ${r.outcome} (${room.vsBot ? "vs bot" : "multiplayer"})`);
-  });
+  }
 }
 
 // ---------------------------------------------------------------- broadcasting
