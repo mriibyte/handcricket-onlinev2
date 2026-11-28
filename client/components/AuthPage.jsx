@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../api.js";
+import { api, setToken } from "../api.js";
 import { Logo } from "./Logo.jsx";
 import { IconLogin, IconShield } from "./icons.jsx";
 
@@ -15,12 +15,28 @@ export default function AuthPage({ onAuthed, onGuest }) {
   const [googleCredential, setGoogleCredential] = useState("");
   const [googleUsername, setGoogleUsername] = useState("");
   const [needsUsername, setNeedsUsername] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
+      if (linkingGoogle) {
+        const signedIn = await api("/login", { method: "POST", body: { username, password } });
+        setToken(signedIn.token);
+        try {
+          const linked = await api("/auth/google/link", {
+            method: "POST",
+            body: { credential: googleCredential },
+          });
+          onAuthed({ token: signedIn.token, user: linked.user });
+        } catch (linkError) {
+          setToken(null);
+          throw linkError;
+        }
+        return;
+      }
       const path = tab === "login" ? "/login" : "/signup";
       const d = await api(path, { method: "POST", body: { username, password, name } });
       onAuthed(d);
@@ -43,6 +59,11 @@ export default function AuthPage({ onAuthed, onGuest }) {
         setGoogleCredential(credential);
         setNeedsUsername(true);
         setError(d.error || "Choose a username for your Arena profile.");
+      } else if (d.needsAccountLink) {
+        setGoogleCredential(credential);
+        setLinkingGoogle(true);
+        setTab("login");
+        setError(d.error || "Sign in to your existing account to link Google.");
       } else {
         onAuthed(d);
       }
@@ -93,7 +114,13 @@ export default function AuthPage({ onAuthed, onGuest }) {
       </div>
 
       <form className="card auth-card" onSubmit={submit}>
-        <div id="google-signin-button" style={{ display: needsUsername ? "none" : "flex", justifyContent: "center", marginBottom: 18 }} />
+        <div id="google-signin-button" style={{ display: needsUsername || linkingGoogle ? "none" : "flex", justifyContent: "center", marginBottom: 18 }} />
+        {linkingGoogle && (
+          <div className="field">
+            <div className="field-label">Link Google to your existing account</div>
+            <p className="auth-tag">Sign in with your current Arena username and password. Your existing stats and friends will be kept.</p>
+          </div>
+        )}
         {needsUsername && (
           <div className="field">
             <div className="field-label">Choose your Arena username</div>
@@ -120,14 +147,14 @@ export default function AuthPage({ onAuthed, onGuest }) {
           {GOOGLE_CLIENT_ID ? "OR USE YOUR ARENA ACCOUNT" : "SIGN IN TO YOUR ARENA ACCOUNT"}
         </div>
 
-        <div className="auth-tabs">
+        {!linkingGoogle && <div className="auth-tabs">
           <button type="button" className={`tab ${tab === "login" ? "is-on" : ""}`} onClick={() => { setTab("login"); setError(""); }}>
             Sign in
           </button>
           <button type="button" className={`tab ${tab === "signup" ? "is-on" : ""}`} onClick={() => { setTab("signup"); setError(""); }}>
             Create account
           </button>
-        </div>
+        </div>}
 
         <div className="field">
           <div className="field-label">Username</div>
@@ -152,7 +179,7 @@ export default function AuthPage({ onAuthed, onGuest }) {
 
         {error && <div className="error shake">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? "…" : tab === "login" ? (<>Sign in <IconLogin /></>) : (<>Create account <IconShield /></>)}
+          {busy ? "…" : linkingGoogle ? "Sign in & link Google" : tab === "login" ? (<>Sign in <IconLogin /></>) : (<>Create account <IconShield /></>)}
         </button>
       </form>
 
