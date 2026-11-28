@@ -36,6 +36,8 @@ new **React frontend** with a minimal, designer-grade UI.
 
 ## Authentication and database setup
 
+**Deployment warning:** configure a PostgreSQL database and set `DATABASE_URL` on the hosting service before deploying this branch. The server intentionally refuses to start without PostgreSQL, so merging before setting this variable will make the current deployment fail to boot. Also set `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID` before the build if you want Google sign-in enabled.
+
 Set `DATABASE_URL` to a PostgreSQL connection string before starting the server. On first boot, the server creates the required tables automatically. For Google sign-in, create a Google OAuth **Web application** client in Google Cloud Console and set both `GOOGLE_CLIENT_ID` (server verification) and `VITE_GOOGLE_CLIENT_ID` (frontend button) to that client ID. Add your deployed site origin (for example `https://hand-cricket-arena-gr3r.onrender.com`) and `http://localhost:5173` to Authorized JavaScript origins. No client secret is needed for this Google Identity Services ID-token flow.
 
 New Google users choose an Arena username on first sign-in. Existing password accounts remain available. Google accounts are matched by Google's stable subject ID. If a verified Google email already belongs to a password account, the user must sign in with that account's password to link it, preserving the existing stats, friends and match history. Accounts are never silently merged by email.
