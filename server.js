@@ -129,7 +129,7 @@ app.get("/api/users/search", async (req, res) => {
 });
 
 app.get("/api/friends", async (req, res) => {
-  const user = authUser(req, res);
+  const user = await authUser(req, res);
   if (!user) return;
   res.json({ ok: true, friends: await db.getFriends(user.id) });
 });
@@ -137,7 +137,7 @@ app.get("/api/friends", async (req, res) => {
 app.post("/api/friends/requests", async (req, res) => {
   const user = authUser(req, res);
   if (!user) return;
-  const targetId = req.body?.userId || (req.body?.username ? await db.searchUsers(user.id, req.body.username).find((x) => x.username === String(req.body.username).toLowerCase())?.id : null);
+  const found = req.body?.username ? await db.searchUsers(user.id, req.body.username) : [];\n  const targetId = req.body?.userId || found.find((x) => x.username === String(req.body.username).toLowerCase())?.id;
   const result = await db.sendFriendRequest(user.id, targetId);
   if (!result.ok) return res.status(400).json(result);
   io.to(`user:${targetId}`).emit("friend_request_received", { from: user });
@@ -155,7 +155,7 @@ app.post("/api/friends/requests/:id/accept", async (req, res) => {
 app.post("/api/friends/requests/:id/decline", async (req, res) => {
   const user = authUser(req, res);
   if (!user) return;
-  const result = db.respondFriendRequest(user.id, req.params.id, false);
+  const result = await db.respondFriendRequest(user.id, req.params.id, false);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });
@@ -190,7 +190,7 @@ app.post("/api/challenges", async (req, res) => {
 app.post("/api/challenges/:id/accept", async (req, res) => {
   const user = authUser(req, res);
   if (!user) return;
-  const result = db.respondChallenge(user.id, req.params.id, true);
+  const result = await db.respondChallenge(user.id, req.params.id, true);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });
@@ -198,7 +198,7 @@ app.post("/api/challenges/:id/accept", async (req, res) => {
 app.post("/api/challenges/:id/decline", async (req, res) => {
   const user = authUser(req, res);
   if (!user) return;
-  const result = db.respondChallenge(user.id, req.params.id, false);
+  const result = await db.respondChallenge(user.id, req.params.id, false);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });
@@ -332,7 +332,7 @@ function resolveBall(room) {
     } else {
       room.phase = "result";
       room.resultWinner = computeResult(room).winner;
-      await recordStatsIfTracked(room);
+      recordStatsIfTracked(room).catch((err) => console.error("[stats] save failed", err));
     }
   } else if (!room.vsBot) {
     scheduleAfk(room, "ball"); // new ball, both human: arm the idle timer again
@@ -842,7 +842,7 @@ io.on("connection", (socket) => {
     if (!teamGame.isTeamRoom(room) || !player || player.playerId !== room.hostPlayerId && player.playerId !== room.teams[player.teamId].captainPlayerId) {
       return cb && cb({ ok: false, error: "Only a team captain can invite players." });
     }
-    const result = db.createChallenge({ challengerId: player.userId, challengedId: userId, roomCode: room.code, teamId, settings: { overs: room.overs, wickets: room.wickets, maxTeamSize: room.maxTeamSize } });
+    const result = await db.createChallenge({ challengerId: player.userId, challengedId: userId, roomCode: room.code, teamId, settings: { overs: room.overs, wickets: room.wickets, maxTeamSize: room.maxTeamSize } });
     if (result.ok) io.to(`user:${userId}`).emit("challenge_received", { id: result.id, roomCode: room.code, teamId, from: { id: player.userId, username: player.username, name: player.name } });
     cb && cb(result);
   });
