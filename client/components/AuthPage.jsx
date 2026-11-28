@@ -54,18 +54,35 @@ export default function AuthPage({ onAuthed, onGuest }) {
   };
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || !window.google?.accounts?.id) return;
-    window.google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: (response) => googleSignIn(response.credential),
-    });
-    const mount = document.getElementById("google-signin-button");
-    if (mount) {
-      window.google.accounts.id.renderButton(mount, {
-        theme: "filled_black", size: "large", shape: "rect",
-        text: "continue_with", width: 300,
+    if (!GOOGLE_CLIENT_ID) return undefined;
+
+    let cancelled = false;
+    const mountGoogleButton = () => {
+      if (cancelled || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => googleSignIn(response.credential),
       });
+      const mount = document.getElementById("google-signin-button");
+      if (mount) {
+        window.google.accounts.id.renderButton(mount, {
+          theme: "filled_black", size: "large", shape: "rect",
+          text: "continue_with", width: 300,
+        });
+      }
+    };
+
+    if (window.google?.accounts?.id) {
+      mountGoogleButton();
+      return () => { cancelled = true; };
     }
+
+    const script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    script?.addEventListener("load", mountGoogleButton);
+    return () => {
+      cancelled = true;
+      script?.removeEventListener("load", mountGoogleButton);
+    };
   }, []);
 
   return (
