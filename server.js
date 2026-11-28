@@ -108,13 +108,13 @@ app.get("/api/voice-config", (req, res) => {
 });
 
 app.get("/api/matches", async (req, res) => {
-  const user = db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
+  const user = await db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
   if (!user) return res.status(401).json({ ok: false, error: "Not signed in." });
   res.json({ ok: true, matches: await db.getMatches(user.id, parseInt(req.query.limit) || 25) });
 });
 
 async function authUser(req, res) {
-  const user = db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
+  const user = await db.userForToken(req.headers.authorization?.replace(/^Bearer\s+/i, ""));
   if (!user) {
     res.status(401).json({ ok: false, error: "Not signed in." });
     return null;
