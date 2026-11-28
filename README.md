@@ -1,7 +1,7 @@
 # Hand Cricket Arena 🏏
 
 A full rebuild of the classic gully hand-cricket game: **real-time multiplayer**,
-a new **singleplayer bot mode**, **accounts backed by SQLite**, and a complete
+a new **singleplayer bot mode**, **accounts backed by PostgreSQL**, and a complete
 new **React frontend** with a minimal, designer-grade UI.
 
 ## Features
@@ -21,7 +21,7 @@ new **React frontend** with a minimal, designer-grade UI.
   friend into a team room, and invite accepted friends from the team lobby.
 - **Team voice** — choose TEAM or ALL voice on the match screen, use persistent
   mic or push-to-talk, and mute the whole team, opponents, or individual players.
-- **Login / signup backed by SQLite** (`better-sqlite3`, file at `data/arena.db`)
+- **Login / signup backed by PostgreSQL** (`pg`), with Google sign-in and legacy username/password accounts
   — scrypt-hashed passwords, server-side session tokens. Guests can play too;
   only signed-in games count toward career stats (played / W / L / T, total
   runs, best score, win-rate bar, streak, last-10 form).
@@ -33,6 +33,22 @@ new **React frontend** with a minimal, designer-grade UI.
   the innings break).
 - **Match UI** — live scoreboard, per-ball timeline, card-flip number reveal
   overlay, wicket/target modals, confetti on wins. Fully responsive.
+
+## Authentication and database setup
+
+Set `DATABASE_URL` to a PostgreSQL connection string before starting the server. On first boot, the server creates the required tables automatically. For Google sign-in, create a Google OAuth **Web application** client in Google Cloud Console and set both `GOOGLE_CLIENT_ID` (server verification) and `VITE_GOOGLE_CLIENT_ID` (frontend button) to that client ID. Add your deployed site origin (for example `https://hand-cricket-arena-gr3r.onrender.com`) and `http://localhost:5173` to Authorized JavaScript origins. No client secret is needed for this Google Identity Services ID-token flow.
+
+New Google users choose an Arena username on first sign-in. Existing password accounts remain available. Google accounts are matched by Google's stable subject ID, not by email alone; this avoids silently merging two accounts. An account-linking endpoint is available for an authenticated session.
+
+### Import an existing SQLite database
+
+If you have a copy of the old `data/arena.db`, first configure `DATABASE_URL` locally, install dependencies, and run:
+
+```bash
+SQLITE_PATH=./data/arena.db npm run migrate:sqlite
+```
+
+The import is safe to re-run: rows already present are skipped. Keep a backup of the SQLite file until you have checked user counts, stats, friends and match history in PostgreSQL. The migration script is a one-time local utility, not part of normal server startup.
 
 ## Run locally
 ```bash
@@ -74,10 +90,7 @@ This repo ships a [Blueprint](https://render.com/docs/blueprint-spec) —
 > Voice chat uses WebRTC peer-to-peer with Google/Twilio STUN servers, so
 > no TURN setup is needed on Render — audio flows directly between players.
 
-On Render's free tier the service sleeps after inactivity, so the first
-request may take ~30s. The free tier has no persistent disk, so accounts and
-match history reset on each deploy — upgrade the plan (or add a disk mounted
-at `/opt/render/project/src/data`) to keep them.
+On Render's free tier the service sleeps after inactivity, so the first request may take ~30s. PostgreSQL is external to the Render service filesystem, so accounts and match history survive deploys and restarts. Set `DATABASE_URL`, `GOOGLE_CLIENT_ID`, and `VITE_GOOGLE_CLIENT_ID` in the Render environment. The Vite-prefixed variable is read at build time, so changing it requires a redeploy.
 
 ## Testing
 ```bash
@@ -94,14 +107,14 @@ must carry the game to a result.
 ## Project structure
 ```
 server.js         Express + Socket.io — rooms, toss, innings, bot hooks, auth API
-db.js             SQLite schema + auth (scrypt) + career stats
+db.js             PostgreSQL schema + auth (scrypt) + career stats
 bot.js            Bot AI: weighted picks, difficulty tiers, pattern reading
 client/           React app (Vite root)
   App.jsx         View router + socket state
   styles.css      The whole design system
   components/     AuthPage, HomePage, MenuPage, Lobby, Match, ui primitives
 dist/             Production build output (served by the server)
-data/arena.db     SQLite database (created on first run)
+scripts/migrate-sqlite-to-postgres.js  One-time legacy database importer
 smoke-test.js     End-to-end test of the full bot-match flow
 ```
 
