@@ -22,7 +22,7 @@ async function main() {
     for (const [table, columns] of tables) {
       const rows = source.prepare("SELECT * FROM " + table).all();
       for (const row of rows) {
-        const values = columns.map((column) => row[column] ?? null);
+        const values = columns.map((column) => {\n          if (table === "matches" && column === "vs_bot") return !!row[column];\n          return row[column] ?? null;\n        });
         const placeholders = columns.map((_,i) => "$" + (i+1)).join(",");
         await client.query(
           "INSERT INTO " + table + " (" + columns.join(",") + ") VALUES (" + placeholders + ") ON CONFLICT DO NOTHING",
