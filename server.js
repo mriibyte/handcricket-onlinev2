@@ -87,7 +87,8 @@ app.post("/api/auth/google/link", async (req,res) => {
     res.json(result);
   } catch { res.status(401).json({ok:false,error:"Could not link this Google account."}); }
 });
-\n// tiny health endpoint for keep-alive pings and uptime monitors
+
+// Tiny health endpoint for keep-alive pings and uptime monitors
 app.get("/api/health", (req, res) => res.json({ ok: true, uptime: process.uptime() }));
 
 // Voice config is intentionally public and contains no secrets by default.
