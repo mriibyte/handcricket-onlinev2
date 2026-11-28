@@ -38,7 +38,7 @@ new **React frontend** with a minimal, designer-grade UI.
 
 Set `DATABASE_URL` to a PostgreSQL connection string before starting the server. On first boot, the server creates the required tables automatically. For Google sign-in, create a Google OAuth **Web application** client in Google Cloud Console and set both `GOOGLE_CLIENT_ID` (server verification) and `VITE_GOOGLE_CLIENT_ID` (frontend button) to that client ID. Add your deployed site origin (for example `https://hand-cricket-arena-gr3r.onrender.com`) and `http://localhost:5173` to Authorized JavaScript origins. No client secret is needed for this Google Identity Services ID-token flow.
 
-New Google users choose an Arena username on first sign-in. Existing password accounts remain available. Google accounts are matched by Google's stable subject ID, not by email alone; this avoids silently merging two accounts. An account-linking endpoint is available for an authenticated session.
+New Google users choose an Arena username on first sign-in. Existing password accounts remain available. Google accounts are matched by Google's stable subject ID. If a verified Google email already belongs to a password account, the user must sign in with that account's password to link it, preserving the existing stats, friends and match history. Accounts are never silently merged by email.
 
 ### Import an existing SQLite database
 
@@ -69,7 +69,7 @@ npm run dev:server
 Any Node host works — build first, then start:
 - **Build command:** `npm install && npm run build`
 - **Start command:** `npm start`
-- **Health check path:** `/`
+- **Health check path:** `/api/health`
 
 ### Render (recommended, ~5 minutes)
 This repo ships a [Blueprint](https://render.com/docs/blueprint-spec) —
@@ -98,6 +98,7 @@ node smoke-test.js          # needs the server running on :3000
 node afk-test.js            # silent player still finishes the match via auto-pick
 node rematch-voice-test.js  # rematch consent + mic signaling relay
 node team-test.js           # team lobby and rotation smoke test
+node --check server.js && node --check db.js && node --check scripts/migrate-sqlite-to-postgres.js
 # any of them can target another port: TEST_PORT=3100 node smoke-test.js
 ```
 smoke-test: signup → full bot match over socket.io → stats assertion.
