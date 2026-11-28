@@ -1,0 +1,22 @@
+name: Build and syntax checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/google-auth-postgres]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.js
+      - run: node --check db.js
+      - run: node --check scripts/migrate-sqlite-to-postgres.js
+      - run: npm run build
