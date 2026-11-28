@@ -808,7 +808,7 @@ io.on("connection", (socket) => {
   });
 
   // ------------------------------------------------------- team rooms
-  socket.on("team_action", ({ event, data } = {}, cb) => {
+  socket.on("team_action", async ({ event, data } = {}, cb) => {
     const room = rooms.get(socket.data.room);
     if (!teamGame.isTeamRoom(room)) return cb && cb({ ok: false, error: "Not a team room." });
     const playerId = socket.data.teamPlayerId || teamGame.roleOfSocket(room, socket.id);
@@ -836,7 +836,7 @@ io.on("connection", (socket) => {
     if (result.ok) teamGame.sendState(room, io);
   });
 
-  socket.on("team_invite", ({ userId, teamId = "B" } = {}, cb) => {
+  socket.on("team_invite", async ({ userId, teamId = "B" } = {}, cb) => {
     const room = rooms.get(socket.data.room);
     const player = room && teamGame.playerForSocket(room, socket.id);
     if (!teamGame.isTeamRoom(room) || !player || player.playerId !== room.hostPlayerId && player.playerId !== room.teams[player.teamId].captainPlayerId) {
