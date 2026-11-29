@@ -185,6 +185,53 @@ export default function AuthPage({ onAuthed, onGuest }) {
 
       <button className="guest-link" onClick={onGuest}>Skip — play as guest</button>
       <p className="auth-foot">Google sign-in or username and password. Your stats, friends and match history stay with your account.</p>
+
+      <main className="seo-content">
+        <section aria-labelledby="seo-title">
+          <p className="seo-kicker">THE GULLY CLASSIC, ONLINE</p>
+          <h1 id="seo-title">Play Hand Cricket Online with Friends</h1>
+          <p>
+            Hand Cricket Arena brings the familiar hand-cricket game to your browser.
+            Create a private room and invite a friend for a real-time match, practise
+            against a computer-controlled bot, or team up for a team-room match.
+            No app installation is needed to play in your browser.
+          </p>
+        </section>
+
+        <section aria-labelledby="seo-modes-title">
+          <h2 id="seo-modes-title">Multiplayer, bot matches and team rooms</h2>
+          <ul>
+            <li><strong>Play with friends:</strong> create a private room and share its room code.</li>
+            <li><strong>Play solo:</strong> choose a bot difficulty and take on a computer opponent.</li>
+            <li><strong>Play as a team:</strong> signed-in players can create team rooms, invite friends and rotate batters and bowlers.</li>
+            <li><strong>Keep your record:</strong> create an account to save career stats and browse match history.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="seo-rules-title">
+          <h2 id="seo-rules-title">How to play online hand cricket</h2>
+          <p>
+            The toss uses an even-or-odd call and secret numbers from 1 to 10.
+            During an innings, both players secretly choose a number from 1 to 6.
+            If the numbers match, the batter is out. If they differ, the batter
+            scores the number they selected. The innings ends when the overs are
+            complete, the batting side is all out, or the chase reaches its target.
+            The higher total wins.
+          </p>
+        </section>
+
+        <section aria-labelledby="seo-faq-title">
+          <h2 id="seo-faq-title">Hand Cricket Arena FAQ</h2>
+          <h3>Can I play hand cricket online with a friend?</h3>
+          <p>Yes. Create a private multiplayer room and share its room code so your friend can join.</p>
+          <h3>Can I play hand cricket alone?</h3>
+          <p>Yes. Choose Play vs Bot to play a singleplayer match against one of three bot difficulty levels.</p>
+          <h3>Do I need an account?</h3>
+          <p>No. Guest play is available. An account is needed for saved career statistics, match history, friends and team-room features.</p>
+          <h3>How are runs and wickets decided?</h3>
+          <p>Both sides choose from 1 to 6. Matching numbers mean a wicket; different numbers score the batter's chosen number of runs.</p>
+        </section>
+      </main>
     </div>
   );
 }

@@ -1008,3 +1008,31 @@ button, input { font-family: inherit; }
   .match-top { padding-left: 16px; padding-right: 16px; }
   .voice-error { max-width: 110px; }
 }
+
+
+/* ---------------------------------------------------- public SEO content */
+.seo-content {
+  width: min(720px, calc(100% - 40px));
+  margin: 12px auto 48px;
+  padding: 28px 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(13, 13, 13, 0.72);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.seo-content section + section { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); }
+.seo-content h1, .seo-content h2 { color: var(--text); line-height: 1.3; margin-bottom: 12px; }
+.seo-content h1 { font-size: clamp(22px, 4vw, 30px); }
+.seo-content h2 { font-size: 18px; }
+.seo-content h3 { color: var(--text); font-size: 14px; margin: 18px 0 5px; }
+.seo-content p { margin-top: 8px; }
+.seo-content ul { padding-left: 20px; margin-top: 10px; }
+.seo-content li + li { margin-top: 7px; }
+.seo-content strong { color: var(--text); }
+.seo-kicker { color: var(--accent); font: 700 10px var(--font-mono); letter-spacing: .18em; margin-bottom: 10px; }
+
+@media (max-width: 560px) {
+  .seo-content { padding: 22px 18px; }
+}
