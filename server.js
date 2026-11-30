@@ -249,6 +249,7 @@ function newRoom(code, hostSocketId, hostName, overs, wickets, botDifficulty = n
     lastEvent: null,
     lastEventSeq: 0, // monotonically increasing so clients can dedupe popups
     rematch: null, // { by } while a rematch is proposed, { declinedBy } after a no
+    botHistory: [], // completed human picks only; never includes the current ball
   };
 }
 
@@ -299,6 +300,17 @@ function resolveBall(room) {
   const bowlingSide = otherRole(battingSide);
   const batterNum = room.current.pick[battingSide];
   const bowlerNum = room.current.pick[bowlingSide];
+
+  // Learn only after both picks are locked and the ball is resolved. This
+  // prevents the bot from seeing the human's current move before choosing.
+  if (room.vsBot) {
+    const humanNum = room.current.pick.p1;
+    if (Number.isInteger(humanNum)) {
+      const humanRole = battingSide === "p1" ? "batting" : "bowling";
+      botHistory(room).push({ num: humanNum, role: humanRole });
+      if (room.botHistory.length > 48) room.botHistory.shift();
+    }
+  }
 
   let event = null;
 
@@ -385,12 +397,6 @@ function botAct(room) {
   }
 
   broadcast(room);
-}
-
-// Track the human's numbers so the bot can "read" them over time.
-function recordHumanPick(room, num) {
-  if (!room.vsBot) return;
-  botHistory(room).push(num);
 }
 
 // ------------------------------------------------------- AFK auto-pick
@@ -748,7 +754,6 @@ io.on("connection", (socket) => {
     clearAfk(room);
 
     room.current.pick[role] = num;
-    recordHumanPick(room, num);
     broadcast(room); // opponent sees "picked" indicator
 
     if (room.current.pick.p1 !== null && room.current.pick.p2 !== null) {
