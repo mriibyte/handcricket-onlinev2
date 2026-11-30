@@ -348,7 +348,12 @@ function botRole(room) {
 }
 
 function botHistory(room) {
-  room.botHistory = room.botHistory || [];
+  // Learn batting and bowling choices separately; players often behave
+  // differently when scoring and when trying to take a wicket.
+  room.botHistory = room.botHistory || { batting: [], bowling: [] };
+  if (Array.isArray(room.botHistory)) {
+    room.botHistory = { batting: room.botHistory.slice(), bowling: room.botHistory.slice() };
+  }
   return room.botHistory;
 }
 
@@ -379,7 +384,9 @@ function botAct(room) {
     const c = room.current;
     if (c.pick[role] === null) {
       const batting = c.battingSide === role;
-      c.pick[role] = bot.botBallPick(room.botDifficulty, batting, botHistory(room));
+      const histories = botHistory(room);
+      const humanHistory = batting ? histories.bowling : histories.batting;
+      c.pick[role] = bot.botBallPick(room.botDifficulty, batting, humanHistory);
     }
     if (c.pick.p1 !== null && c.pick.p2 !== null) resolveBall(room);
   }
@@ -388,9 +395,10 @@ function botAct(room) {
 }
 
 // Track the human's numbers so the bot can "read" them over time.
-function recordHumanPick(room, num) {
+function recordHumanPick(room, num, batting) {
   if (!room.vsBot) return;
-  botHistory(room).push(num);
+  const histories = botHistory(room);
+  histories[batting ? "batting" : "bowling"].push(num);
 }
 
 // ------------------------------------------------------- AFK auto-pick
@@ -748,7 +756,7 @@ io.on("connection", (socket) => {
     clearAfk(room);
 
     room.current.pick[role] = num;
-    recordHumanPick(room, num);
+    recordHumanPick(room, num, role === room.current.battingSide);
     broadcast(room); // opponent sees "picked" indicator
 
     if (room.current.pick.p1 !== null && room.current.pick.p2 !== null) {

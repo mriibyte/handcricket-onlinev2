@@ -7,9 +7,7 @@ new **React frontend** with a minimal, designer-grade UI.
 ## Features
 - **Home → Menu flow** — landing page with your career stats, then a menu with
   three modes: *Play vs Bot*, *Create a room*, *Join a room*.
-- **Singleplayer vs bot** — three difficulties (Rookie / Pro / Ruthless). The
-  bot picks weighted-random shots, and on higher difficulties it reads *your*
-  pick history to hunt for patterns.
+- **Adaptive singleplayer AI** — Rookie uses forgiving weighted randomness; Pro learns your number preferences; Ruthless combines recency-weighted Bayesian frequency estimates with a first-order Markov transition model to anticipate your next pick. Batting and bowling histories are learned separately, and the model updates after every delivery.
 - **Multiplayer with room codes** — create a room, share the 5-character code,
   your friend joins from anywhere. Full toss (even/odd + secret numbers),
   bat/bowl choice, two innings, target chases.
